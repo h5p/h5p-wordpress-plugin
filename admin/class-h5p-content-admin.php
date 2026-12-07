@@ -39,6 +39,13 @@ class H5PContentAdmin {
   private $content = NULL;
 
   /**
+   * Whether the current content POST passed nonce verification.
+   *
+   * @var bool
+   */
+  private $content_post_verified = FALSE;
+
+  /**
    * Are we inserting H5P content on this page?
    *
    * @since 1.2.0
@@ -325,6 +332,13 @@ class H5PContentAdmin {
    * @since 1.1.0
    */
   public function process_new_content($echo_on_success) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+      $this->content_post_verified = (bool) check_admin_referer('h5p_content', 'yes_sir_will_do');
+      if (!$this->content_post_verified) {
+        return;
+      }
+    }
+
     $plugin = H5P_Plugin::get_instance();
 
     $consent = filter_input(INPUT_POST, 'consent', FILTER_VALIDATE_BOOLEAN);
@@ -380,7 +394,6 @@ class H5PContentAdmin {
     // Check if we're uploading or creating content
     $action = filter_input(INPUT_POST, 'action', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^(upload|create)$/')));
     if ($action) {
-      check_admin_referer('h5p_content', 'yes_sir_will_do'); // Verify form
       $core = $plugin->get_h5p_instance('core'); // Make sure core is loaded
 
       $result = FALSE;
@@ -485,13 +498,26 @@ class H5PContentAdmin {
     $library = $this->get_input('library', $contentExists ? H5PCore::libraryToString($this->content['library']) : 0);
     $parameters = $this->get_input('parameters', '{"params":' . ($contentExists ? $core->filterParameters($this->content) : '{}') . ',"metadata":' . ($contentExists ? json_encode((object)$this->content['metadata']) : '{}') . '}');
 
+    // Validate metadata before returning submitted values to the editor.
+    if ($this->content_post_verified) {
+      $submitted = json_decode($parameters);
+      if (is_object($submitted) && isset($submitted->params) && isset($submitted->metadata) && is_object($submitted->metadata)) {
+        $validator = $plugin->get_h5p_instance('contentvalidator');
+        $submitted->metadata = (object) $validator->validateMetadata($submitted->metadata);
+        $parameters = json_encode($submitted);
+      }
+      else {
+        $parameters = '{"params":{},"metadata":{}}';
+      }
+    }
+
     // Determine upload or create
     if (!$hubIsEnabled && !$contentExists && !$this->has_libraries()) {
       $upload = TRUE;
       $examplesHint = TRUE;
     }
     else {
-      $upload = (filter_input(INPUT_POST, 'action') === 'upload');
+      $upload = ($this->content_post_verified && filter_input(INPUT_POST, 'action') === 'upload');
       $examplesHint = FALSE;
     }
 
@@ -651,7 +677,7 @@ class H5PContentAdmin {
    */
   private function get_input($field, $default = NULL) {
     // Get field
-    $value = filter_input(INPUT_POST, $field);
+    $value = $this->content_post_verified ? filter_input(INPUT_POST, $field) : NULL;
     if ($value === NULL) {
       if ($default === NULL) {
         // No default, set error message.

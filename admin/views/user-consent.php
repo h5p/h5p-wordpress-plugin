@@ -26,6 +26,7 @@
       <p><button class="button-primary" name="consent" type="submit" value="1"><?php esc_html_e('I consent, give me the Hub!', $this->plugin_slug); ?></button></p>
       <p><button class="button" name="consent" type="submit" value="0"><?php esc_html_e('I disapprove', $this->plugin_slug); ?></button></p>
       <?php wp_nonce_field('h5p_consent', 'can_has'); ?>
+      <?php wp_nonce_field('h5p_content', 'yes_sir_will_do', FALSE); ?>
     </form>
   </div>
 </div>
