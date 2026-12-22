@@ -218,7 +218,8 @@ class H5P_Plugin {
       changes LONGTEXT NULL,
       default_language VARCHAR(32) NULL,
       a11y_title VARCHAR(255) NULL,
-      PRIMARY KEY  (id)
+      PRIMARY KEY  (id),
+      KEY library_id (library_id)
     ) {$charset};");
 
     // Keep track of content dependencies
